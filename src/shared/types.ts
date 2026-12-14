@@ -85,6 +85,22 @@ export interface DiagnosisCode {
   label: string;
 }
 
+export interface ToothMark {
+  id: string;
+  chart: 'status' | 'sanacija';
+  tooth: number;
+  /** null: the mark is for the whole tooth. */
+  surface: 'O' | 'M' | 'D' | 'V' | 'L' | null;
+  code: string;
+}
+
+export interface ToothMarkInput {
+  chart: 'status' | 'sanacija';
+  tooth: number;
+  surface: 'O' | 'M' | 'D' | 'V' | 'L' | null;
+  code: string;
+}
+
 /** Error the screens can show as is: message is in Serbian. */
 export interface ApiError {
   code: string;

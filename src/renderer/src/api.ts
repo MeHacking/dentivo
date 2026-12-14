@@ -10,6 +10,8 @@ import type {
   PatientInput,
   PatientList,
   ProtectionCodes,
+  ToothMark,
+  ToothMarkInput,
   UserCode,
 } from '../../shared/types';
 
@@ -63,6 +65,10 @@ export const api = {
   createIntervention: (patientId: string, input: InterventionInput) => call<Intervention[]>('createIntervention', patientId, input),
   updateIntervention: (id: string, input: InterventionInput) => call<Intervention[]>('updateIntervention', id, input),
   deleteIntervention: (id: string) => call<Intervention[]>('deleteIntervention', id),
+  listToothMarks: (patientId: string) => call<ToothMark[]>('listToothMarks', patientId),
+  toggleToothMark: (patientId: string, input: ToothMarkInput) => call<ToothMark[]>('toggleToothMark', patientId, input),
+  eraseToothMarks: (patientId: string, chart: ToothMark['chart'], tooth: number, surface: ToothMark['surface']) =>
+    call<ToothMark[]>('eraseToothMarks', patientId, chart, tooth, surface),
   addDemoPatients: () => call<number>('addDemoPatients'),
 };
 

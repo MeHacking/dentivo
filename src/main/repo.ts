@@ -2,7 +2,7 @@
 // so the history stays and later synchronisation can carry deletions too.
 
 import { randomUUID } from 'node:crypto';
-import { parseTeeth } from '../shared/dental';
+import { CHARTS, isLegendCode, isPermanentTooth, isSurfaceCode, parseTeeth, SURFACES } from '../shared/dental';
 import { checkJmbg } from '../shared/jmbg';
 import { fold, searchText } from '../shared/text';
 import type {
@@ -13,6 +13,8 @@ import type {
   PatientInput,
   PatientList,
   PatientRow,
+  ToothMark,
+  ToothMarkInput,
 } from '../shared/types';
 import type { Db } from './database';
 import { AppError } from './errors';
@@ -205,7 +207,85 @@ export class Repo {
       this.db
         .prepare('update interventions set deleted_at = ?, updated_at = ? where patient_id = ? and deleted_at is null')
         .run(at, at, id);
+      this.db
+        .prepare('update tooth_marks set deleted_at = ?, updated_at = ? where patient_id = ? and deleted_at is null')
+        .run(at, at, id);
     })();
+  }
+
+  // Tooth chart --------------------------------------------------------------------------------
+
+  listToothMarks(patientId: string): ToothMark[] {
+    this.getPatient(patientId);
+    return this.db
+      .prepare(
+        `select id, chart, tooth, surface, code from tooth_marks
+          where patient_id = ? and deleted_at is null
+          order by chart, tooth, surface, code`,
+      )
+      .all(patientId) as ToothMark[];
+  }
+
+  private checkPlace(chart: unknown, tooth: unknown, surface: unknown): void {
+    if (!CHARTS.includes(chart as never)) throw new AppError('invalid', 'Nepoznat dijagram.');
+    if (typeof tooth !== 'number' || !isPermanentTooth(tooth)) throw new AppError('invalid', 'Nepoznat zub.');
+    if (surface !== null && !SURFACES.includes(surface as never)) throw new AppError('invalid', 'Nepoznata površina zuba.');
+  }
+
+  private removeMarks(where: string, params: unknown[]): void {
+    const at = now();
+    this.db
+      .prepare(`update tooth_marks set deleted_at = ?, updated_at = ? where deleted_at is null and ${where}`)
+      .run(at, at, ...params);
+  }
+
+  /**
+   * Puts a mark on a surface (caries, filling) or on the whole tooth (the other codes).
+   * The same mark again takes it off; another code on a surface replaces the old one.
+   */
+  toggleToothMark(patientId: string, input: ToothMarkInput): ToothMark[] {
+    this.getPatient(patientId);
+    const { chart, tooth, code } = input;
+    this.checkPlace(chart, tooth, input.surface ?? null);
+    if (typeof code !== 'string' || !isLegendCode(code)) throw new AppError('invalid', 'Nepoznata oznaka.');
+    const surface = isSurfaceCode(code) ? (input.surface ?? null) : null;
+    if (isSurfaceCode(code) && !surface) throw new AppError('invalid', `Oznaka ${code} ide na površinu zuba.`);
+
+    this.db.transaction(() => {
+      const same = this.db
+        .prepare(
+          `select id from tooth_marks where patient_id = ? and chart = ? and tooth = ? and surface is ? and code = ?
+              and deleted_at is null`,
+        )
+        .get(patientId, chart, tooth, surface, code) as { id: string } | undefined;
+      if (same) {
+        this.removeMarks('id = ?', [same.id]);
+        return;
+      }
+      if (surface) {
+        this.removeMarks('patient_id = ? and chart = ? and tooth = ? and surface = ?', [patientId, chart, tooth, surface]);
+      }
+      const at = now();
+      this.db
+        .prepare(
+          `insert into tooth_marks (id, patient_id, chart, tooth, surface, code, created_at, updated_at)
+           values (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(randomUUID(), patientId, chart, tooth, surface, code, at, at);
+    })();
+    return this.listToothMarks(patientId);
+  }
+
+  /** Eraser: one surface, or (surface null) every mark of the tooth in that chart. */
+  eraseToothMarks(patientId: string, chart: ToothMark['chart'], tooth: number, surface: ToothMark['surface']): ToothMark[] {
+    this.getPatient(patientId);
+    this.checkPlace(chart, tooth, surface);
+    if (surface) {
+      this.removeMarks('patient_id = ? and chart = ? and tooth = ? and surface = ?', [patientId, chart, tooth, surface]);
+    } else {
+      this.removeMarks('patient_id = ? and chart = ? and tooth = ?', [patientId, chart, tooth]);
+    }
+    return this.listToothMarks(patientId);
   }
 
   listInterventions(patientId: string): Intervention[] {

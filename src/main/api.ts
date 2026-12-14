@@ -37,6 +37,10 @@ export function createApi(vault: Vault) {
     createIntervention: (patientId: string, input: any) => vault.repo.createIntervention(patientId, input),
     updateIntervention: (id: string, input: any) => vault.repo.updateIntervention(id, input),
     deleteIntervention: (id: string) => vault.repo.deleteIntervention(id),
+    listToothMarks: (patientId: string) => vault.repo.listToothMarks(patientId),
+    toggleToothMark: (patientId: string, input: any) => vault.repo.toggleToothMark(patientId, input ?? {}),
+    eraseToothMarks: (patientId: string, chart: any, tooth: any, surface: any) =>
+      vault.repo.eraseToothMarks(patientId, chart, tooth, surface ?? null),
 
     addDemoPatients: () => {
       if (!vault.state().dev) throw new AppError('dev-only', 'Samo u razvoju.');

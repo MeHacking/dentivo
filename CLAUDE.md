@@ -2,7 +2,8 @@
 
 Dnevnik za ljude i Claude sesije. Ažurirati na kraju svakog većeg koraka.
 
-Poslednje ažuriranje: 14.12.2026 (kostur: zaštita i korisnici, lista pacijenata, karton, intervencije).
+Poslednje ažuriranje: 14.12.2026 (zubni dijagram; pre toga kostur: zaštita i korisnici, lista pacijenata, karton,
+intervencije). Repo: github.com/MeHacking/dentivo (javan, `main`).
 
 ## Odluke vlasnika (14.12.2026)
 
@@ -19,7 +20,7 @@ Poslednje ažuriranje: 14.12.2026 (kostur: zaštita i korisnici, lista pacijenat
 ## Plan
 
 1. ~~Kostur~~ (14.12.2026): zaštita i korisnici, lista pacijenata, karton, intervencije.
-2. Zubni dijagram: Status i Sanacija, površine (O, M, D, V, L), oznake iz legende. Tabela `tooth_marks` već postoji.
+2. ~~Zubni dijagram~~ (14.12.2026, vidi „Zubni dijagram“).
 3. Rezervne kopije: automatske (pri zatvaranju i dnevno), druga lokacija, vraćanje.
 4. Dnevnik izmena (ko, kada, šta) i štampa kartona u PDF.
 5. Instalacija za Windows (`npm run dist`, electron-builder NSIS); nije probana.
@@ -39,6 +40,22 @@ Poslednje ažuriranje: 14.12.2026 (kostur: zaštita i korisnici, lista pacijenat
 - Ekrani: `src/renderer/src/screens/`; datumi se kucaju kao dd.mm.gggg. (`DateInput` u `ui.tsx`), jer Chromium
   polje za datum prati jezik Windows-a (en-US daje mm/dd/yyyy), a `--lang` u Electron-u 45 to ne menja.
 
+## Zubni dijagram (14.12.2026)
+
+- Dva dijagrama, **Status** i **Sanacija**, jedan ispod drugog, stalni zubi kao na papiru (18–11 | 21–28, 48–41 |
+  31–38). Svaki zub je kvadrat sa pet površina; položaj kao na papiru (`surfaceLayout` u `shared/dental.ts`):
+  vestibularna ka spolja (gore za gornju vilicu, dole za donju), mezijalna ka sredini, u sredini okluzalna/incizalna.
+- Upis: izabere se oznaka iz legende (traka iznad dijagrama), pa klik. **Kl, Ks i P idu na površinu** (jedna
+  oznaka po površini; druga je zamenjuje); **Kp, Kg, L, R, Fr i E su za ceo zub** (klik na broj ili bilo gde na
+  zubu, više njih na jednom zubu, prikazane kao značke; E precrtava zub). Isti klik ponovo briše. Gumica: površina,
+  ili klik na broj briše sve oznake zuba u tom dijagramu. Odluka o tome koja oznaka ide na površinu je Claude-ova
+  (uobičajeno u stomatologiji); menja se u `SURFACE_CODES`.
+- Ništa se ne prenosi automatski (vlasnik): ni iz intervencija, ni iz Statusa u Sanaciju.
+- Ispod svakog dijagrama iste oznake rečima („16 Kl (M, O)“), da ništa ne zavisi samo od boje.
+- `repo.ts`: `toggleToothMark`, `eraseToothMarks` (meko brisanje); brisanje kartona briše i oznake.
+- Provereno: Vitest 23 (+6 za dijagram); u aplikaciji upis na površine i cele zube u oba dijagrama, poruka kad
+  nema izabrane oznake i kad se P klikne na broj, gumica, oznake ostaju posle ponovnog pokretanja.
+
 ## Provereno (14.12.2026)
 
 - Vitest 17 (zaštita, korisnici, prekid pri promeni zaštite, pacijenti, pretraga, intervencije, MBG). Kvarenjem
@@ -52,6 +69,9 @@ Poslednje ažuriranje: 14.12.2026 (kostur: zaštita i korisnici, lista pacijenat
 - Nije probano: štampa kodova, instalacija (`npm run dist`).
 
 ## Zamke
+
+- Posle `npm run build` ponovno učitavanje prozora (`location.reload()`) može da zadrži stari CSS; za proveru
+  aplikaciju ugasiti i pokrenuti ponovo.
 
 - `better-sqlite3-multiple-ciphers` ima N-API prebuild, pa isti binarni fajl radi u Node-u (testovi) i Electron-u;
   ne treba `electron-rebuild`.

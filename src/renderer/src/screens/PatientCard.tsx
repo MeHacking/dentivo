@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, Pencil, Trash2, Wand2 } from 'lucide-react';
-import { LEGEND, LOWER_TEETH, UPPER_TEETH } from '../../../shared/dental';
+import { LEGEND } from '../../../shared/dental';
 import { checkJmbg } from '../../../shared/jmbg';
 import type { Intervention, InterventionInput, Patient, PatientInput } from '../../../shared/types';
 import { api, errorText } from '../api';
 import { formatDate, today } from '../format';
 import { DateInput, ErrorNote, Field } from '../ui';
+import { ToothChart } from './ToothChart';
 
 const EMPTY: PatientInput = {
   recordNo: null,
@@ -174,59 +175,11 @@ export function PatientCard(props: { id: string | null; onBack: () => void; onCr
 
       {patient ? (
         <>
-          <ToothChartPreview />
+          <ToothChart patientId={patient.id} />
           <Interventions patientId={patient.id} />
         </>
       ) : null}
     </section>
-  );
-}
-
-/** Empty tooth with five surfaces, as drawn on the paper chart. */
-function Tooth({ n }: { n: number }) {
-  return (
-    <div className="tooth" title={`Zub ${n}`}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="1" y="1" width="22" height="22" rx="2" />
-        <rect x="7" y="7" width="10" height="10" />
-        <path d="M1 1 7 7M23 1 17 7M1 23 7 17M23 23 17 17" />
-      </svg>
-      <span>{n}</span>
-    </div>
-  );
-}
-
-function ToothChartPreview() {
-  const rows = (
-    <>
-      <div className="teeth">
-        {UPPER_TEETH.map((n) => (
-          <Tooth key={n} n={n} />
-        ))}
-      </div>
-      <div className="teeth teeth--lower">
-        {LOWER_TEETH.map((n) => (
-          <Tooth key={n} n={n} />
-        ))}
-      </div>
-    </>
-  );
-  return (
-    <div className="card">
-      <h2 className="card__title">
-        Zubni dijagram <span className="tag">unos u sledećem koraku</span>
-      </h2>
-      <div className="charts">
-        <div>
-          <h3>Status</h3>
-          {rows}
-        </div>
-        <div>
-          <h3>Sanacija</h3>
-          {rows}
-        </div>
-      </div>
-    </div>
   );
 }
 

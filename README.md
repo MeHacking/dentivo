@@ -16,7 +16,9 @@ podaci su u fajlovima na računaru ordinacije, ne u pregledaču i ne na serveru.
   „djordjevic“ nalazi „Đorđević“).
 - **Karton** kao papirni obrazac: MBG (provera kontrolne cifre, datum rođenja iz MBG-a), RB, prezime i ime,
   datum rođenja, adresa stana, telefon, anamneza; tabela intervencija (datum, zub po FDI, dijagnoza iz legende,
-  vrsta usluge, napomena). Zubni dijagram (Status i Sanacija) je za sada samo prikazan; unos dolazi sledeći.
+  vrsta usluge, napomena).
+- **Zubni dijagram** Status i Sanacija: izabere se oznaka iz legende i klikne zub. Karijes (Kl, Ks) i plomba (P)
+  idu na površinu zuba, ostale oznake (Kp, Kg, L, R, Fr, E) na ceo zub. Ništa se ne popunjava samo.
 
 Ništa se ne briše iz fajla: obrisan karton ili red dobija oznaku vremena brisanja (zbog istorije i kasnije
 sinhronizacije).

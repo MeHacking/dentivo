@@ -554,47 +554,162 @@ input[type='checkbox'] {
   color: var(--ink);
 }
 
-.charts {
+.note--info {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 99px;
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.tool strong {
+  color: var(--ink);
+}
+
+.tool:hover {
+  border-color: var(--accent);
+}
+
+.tool--active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.tools__hint {
+  font-size: 0.88rem;
+}
+
+.chart {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-}
-
-.teeth {
-  display: grid;
-  grid-template-columns: repeat(16, 1fr);
-  gap: 2px;
-}
-
-.teeth > :nth-child(8) {
-  margin-right: 6px;
-}
-
-.teeth--lower {
-  margin-top: 6px;
-  padding-top: 6px;
+  gap: 4px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 
-.tooth {
+.chart__jaw {
+  display: grid;
+  /* Two halves with a gap at the midline, as on the paper chart. */
+  grid-template-columns: repeat(8, minmax(0, 1fr)) 8px repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 900px;
+}
+
+.chart__jaw > :nth-child(9) {
+  grid-column-start: 10;
+}
+
+.chart__jaw--lower {
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-strong);
+  max-width: 900px;
+}
+
+.chart__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  font-size: 0.88rem;
+  margin-top: 6px;
+}
+
+.tooth2 {
   display: grid;
   justify-items: center;
   gap: 2px;
-  font-size: 0.72rem;
-  color: var(--ink-soft);
-  font-variant-numeric: tabular-nums;
 }
 
-.teeth--lower .tooth {
-  grid-auto-flow: row;
-}
-
-.tooth svg {
+.tooth2__svg {
   width: 100%;
-  max-width: 26px;
-  fill: none;
+  max-width: 46px;
+  overflow: visible;
+}
+
+.surface {
+  fill: #fff;
   stroke: var(--line-strong);
-  stroke-width: 1.2;
+  stroke-width: 1;
+  cursor: pointer;
+  transition: fill 100ms ease;
+}
+
+.surface:hover {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+
+.surface:focus-visible {
+  outline: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.tooth2--extracted .surface {
+  opacity: 0.35;
+}
+
+.tooth2__cross {
+  stroke: #3b4644;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.tooth2__number {
+  border: 0;
+  background: none;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.tooth2__number:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tooth2__badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  min-height: 17px;
+}
+
+.badge {
+  padding: 0 4px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 17px;
 }
 
 /* Setup and entry */
