@@ -4,11 +4,14 @@
 //   dentivo.db      the database (encrypted when protection is on)
 //   keys.json       protection settings and each user's copy of the data key
 //   keys.next.json  only while protection is being switched on or off (see recoverInterruptedSwitch)
+//   settings.json   second backup folder, time of the last backup (no patient data)
+//   backups/        automatic backups (see backup.ts)
 
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AppState, ProtectionCodes, UserInfo } from '../shared/types';
+import type { AppState, BackupInfo, BackupStatus, ProtectionCodes, UserInfo } from '../shared/types';
+import { checkCopy, listBackups, pruneBackups, readKeysOfBackup, removeBackup, writeBackup } from './backup';
 import { isEncryptedFile, openDatabase, rekeyDatabase, type Db } from './database';
 import { AppError } from './errors';
 import {
@@ -51,6 +54,15 @@ function info(u: StoredUser): UserInfo {
   return { id: u.id, name: u.name, pending: u.pending };
 }
 
+interface Settings {
+  secondBackupFolder: string | null;
+  lastBackupAt: string | null;
+}
+
+/** Automatic backup when something changed and the last one is at least this old. */
+const BACKUP_EVERY_MS = 24 * 60 * 60 * 1000;
+const BACKUP_FILE = /[\\/]dentivo-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(-\d+)?\.db$/;
+
 export interface VaultOptions {
   dataDir: string;
   dev?: boolean;
@@ -67,6 +79,13 @@ export class Vault {
   private repoInstance: Repo | null = null;
   private dataKey: Buffer | null = null;
   private userId: string | null = null;
+  private readonly settingsPath: string;
+  readonly backupDir: string;
+  private settings: Settings;
+  /** total_changes() of the connection at the last backup (or when it was opened). */
+  private changesAtBackup = 0;
+  private backupError: string | null = null;
+  private secondError: string | null = null;
 
   constructor(options: VaultOptions) {
     this.dataDir = options.dataDir;
@@ -75,6 +94,9 @@ export class Vault {
     this.dbPath = join(this.dataDir, 'dentivo.db');
     this.keysPath = join(this.dataDir, 'keys.json');
     this.nextPath = join(this.dataDir, 'keys.next.json');
+    this.settingsPath = join(this.dataDir, 'settings.json');
+    this.backupDir = join(this.dataDir, 'backups');
+    this.settings = this.readSettings();
     this.recoverInterruptedSwitch();
     this.keys = readKeyFile(this.keysPath);
     if (this.keys && !this.keys.protection) this.openPlain();
@@ -98,6 +120,37 @@ export class Vault {
   private openPlain(): void {
     this.db = openDatabase(this.dbPath, null);
     this.repoInstance = new Repo(this.db);
+    this.changesAtBackup = this.openedChanges();
+  }
+
+  /**
+   * Baseline for "changed since the last backup" when the database is opened. If the file changed after
+   * the last backup (the app was not closed normally), the next backup must not be skipped.
+   */
+  private openedChanges(): number {
+    const last = this.settings.lastBackupAt ? Date.parse(this.settings.lastBackupAt) : 0;
+    const touched = [this.dbPath, `${this.dbPath}-wal`]
+      .filter((f) => existsSync(f))
+      .some((f) => statSync(f).mtimeMs > last + 1000);
+    return touched && last > 0 ? -1 : this.totalChanges();
+  }
+
+  private totalChanges(): number {
+    return this.db ? (this.db.prepare('select total_changes() as n').get() as { n: number }).n : 0;
+  }
+
+  private readSettings(): Settings {
+    const empty: Settings = { secondBackupFolder: null, lastBackupAt: null };
+    try {
+      return existsSync(this.settingsPath) ? { ...empty, ...JSON.parse(readFileSync(this.settingsPath, 'utf8')) } : empty;
+    } catch {
+      return empty;
+    }
+  }
+
+  private saveSettings(patch: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...patch };
+    writeKeyFile(this.settingsPath, this.settings as never);
   }
 
   private get protection(): Protection | null {
@@ -125,6 +178,12 @@ export class Vault {
   get repo(): Repo {
     if (!this.repoInstance) throw new AppError('locked', 'Prijavite se.');
     return this.repoInstance;
+  }
+
+  /** Closing the app: a backup if anything changed, then close. Never throws. */
+  shutdown(): void {
+    this.backupIfChanged();
+    this.close();
   }
 
   close(): void {
@@ -189,6 +248,7 @@ export class Vault {
     this.repoInstance = new Repo(this.db);
     this.dataKey = dataKey;
     this.userId = userId;
+    this.changesAtBackup = this.openedChanges();
   }
 
   login(userId: string, password: string): AppState {
@@ -226,7 +286,7 @@ export class Vault {
   }
 
   logout(): AppState {
-    if (this.protection) this.close();
+    if (this.protection) this.shutdown();
     return this.state();
   }
 
@@ -343,6 +403,156 @@ export class Vault {
     this.keys = next;
     this.dataKey = null;
     this.userId = null;
+    return this.state();
+  }
+
+  // Backups ---------------------------------------------------------------------------------------
+
+  private requireOpen(): Db {
+    if (!this.db) throw new AppError('locked', 'Prijavite se.');
+    return this.db;
+  }
+
+  /** Backup into backups/ and, if set and reachable, the second folder. Errors are kept for Settings. */
+  backupNow(): BackupStatus {
+    const db = this.requireOpen();
+    try {
+      writeBackup(db, this.dbPath, this.keysPath, this.backupDir, this.dataKey);
+      pruneBackups(this.backupDir);
+      this.backupError = null;
+    } catch (err) {
+      this.backupError = `Kopija nije napravljena: ${err instanceof Error ? err.message : String(err)}`;
+      throw new AppError('backup-failed', this.backupError);
+    }
+    const second = this.settings.secondBackupFolder;
+    this.secondError = null;
+    if (second) {
+      if (!existsSync(second)) {
+        this.secondError = 'Druga lokacija nije dostupna (npr. USB nije priključen). Kopija je samo na ovom računaru.';
+      } else {
+        try {
+          writeBackup(db, this.dbPath, this.keysPath, second, this.dataKey);
+          pruneBackups(second);
+        } catch (err) {
+          this.secondError = `Kopija na drugoj lokaciji nije uspela: ${err instanceof Error ? err.message : String(err)}`;
+        }
+      }
+    }
+    this.changesAtBackup = this.totalChanges();
+    this.saveSettings({ lastBackupAt: new Date().toISOString() });
+    return this.backupStatus();
+  }
+
+  private backupIfChanged(): void {
+    if (!this.db || this.totalChanges() === this.changesAtBackup) return;
+    try {
+      this.backupNow();
+    } catch {
+      // Kept in backupError and shown in Settings; closing must not fail because of a backup.
+    }
+  }
+
+  /** Called on a timer: once a day, if anything changed. */
+  autoBackup(now = Date.now()): void {
+    const last = this.settings.lastBackupAt ? Date.parse(this.settings.lastBackupAt) : 0;
+    if (now - last >= BACKUP_EVERY_MS) this.backupIfChanged();
+  }
+
+  backupStatus(): BackupStatus {
+    this.requireOpen();
+    const second = this.settings.secondBackupFolder;
+    const backups: BackupInfo[] = [
+      ...listBackups(this.backupDir, 'main'),
+      ...(second && existsSync(second) ? listBackups(second, 'second') : []),
+    ].sort((a, b) => (a.at < b.at ? 1 : -1));
+    return {
+      folder: this.backupDir,
+      secondFolder: second,
+      secondAvailable: second ? existsSync(second) : false,
+      lastAt: this.settings.lastBackupAt,
+      error: this.backupError,
+      secondError: this.secondError,
+      unsaved: this.totalChanges() !== this.changesAtBackup,
+      plainWhileProtected: this.protection ? backups.filter((b) => !b.encrypted).length : 0,
+      backups,
+    };
+  }
+
+  setSecondBackupFolder(folder: string | null): BackupStatus {
+    this.requireOpen();
+    if (folder !== null) {
+      if (typeof folder !== 'string' || !folder.trim()) throw new AppError('invalid', 'Izaberite fasciklu.');
+      if (folder.startsWith(this.dataDir)) {
+        throw new AppError('invalid', 'Druga lokacija treba da bude van fascikle sa podacima (drugi disk ili USB).');
+      }
+      try {
+        mkdirSync(folder, { recursive: true });
+      } catch {
+        throw new AppError('invalid', 'U tu fasciklu se ne može pisati.');
+      }
+    }
+    this.saveSettings({ secondBackupFolder: folder });
+    this.secondError = null;
+    return this.backupStatus();
+  }
+
+  /** After protection is switched on, older copies are still readable without a password. */
+  deletePlainBackups(): BackupStatus {
+    if (!this.protection) throw new AppError('no-protection', 'Zaštita nije uključena.');
+    for (const b of this.backupStatus().backups) if (!b.encrypted) removeBackup(b.path);
+    return this.backupStatus();
+  }
+
+  /** The key that opens a backup: the current one, or one unwrapped from the backup's keys with `secret`. */
+  private keyForBackup(path: string, secret: string): Buffer | null | 'plain' {
+    if (!isEncryptedFile(path)) return checkCopy(path, null) ? 'plain' : null;
+    if (this.dataKey && checkCopy(path, this.dataKey)) return this.dataKey;
+    const keys = readKeysOfBackup(path);
+    const protection = keys?.protection;
+    if (!protection) throw new AppError('damaged', 'Uz ovu kopiju nedostaje fajl sa ključevima (.keys.json).');
+    if (!secret) {
+      throw new AppError('needs-secret', 'Kopija je šifrovana drugim ključem. Upišite lozinku jednog korisnika iz te kopije ili ključ za oporavak.');
+    }
+    const tries = [
+      ...protection.users.map((u) => unwrapKey(u.key, u.pending ? normalizeCode(secret) : secret)),
+      unwrapKey(protection.recovery, normalizeCode(secret)),
+    ];
+    const key = tries.find((k): k is Buffer => k !== null);
+    if (!key) throw new AppError('wrong-password', 'Ta lozinka ne otvara ovu kopiju.');
+    return checkCopy(path, key) ? key : null;
+  }
+
+  /**
+   * Replaces the data with a backup. Before that the current data is backed up too, so a restore can
+   * be undone. Allowed on first start (a new computer) and after entry, never on the login screen.
+   */
+  restoreBackup(path: string, secret = ''): AppState {
+    const stage = this.state().stage;
+    if (stage === 'login') throw new AppError('locked', 'Prijavite se.');
+    if (typeof path !== 'string' || !BACKUP_FILE.test(path) || !existsSync(path)) {
+      throw new AppError('invalid', 'To nije rezervna kopija aplikacije dentivo (dentivo-….db).');
+    }
+    const key = this.keyForBackup(path, String(secret ?? ''));
+    if (key === null) throw new AppError('damaged', 'Kopija je oštećena i ne može se vratiti.');
+    if (this.db) {
+      this.backupNow();
+    } else if (existsSync(this.dbPath)) {
+      throw new AppError('db-exists', 'U fascikli već postoji baza bez fajla sa ključevima.');
+    }
+    // Same key as now (protection was not switched since): keep today's users and passwords.
+    const keepUsers = this.protection !== null && this.dataKey !== null && key === this.dataKey;
+    const userId = this.userId;
+    this.close();
+    for (const f of [this.dbPath, `${this.dbPath}-wal`, `${this.dbPath}-shm`, this.nextPath]) rmSync(f, { force: true });
+    copyFileSync(path, this.dbPath);
+    if (keepUsers && userId) {
+      this.unlock(key as Buffer, userId);
+      return this.state();
+    }
+    const keys = key === 'plain' ? null : readKeysOfBackup(path);
+    writeKeyFile(this.keysPath, keys ?? { version: 1, protection: null });
+    this.keys = readKeyFile(this.keysPath);
+    if (!this.keys?.protection) this.openPlain();
     return this.state();
   }
 }

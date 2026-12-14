@@ -3,6 +3,7 @@
 import type {
   ApiResult,
   AppState,
+  BackupStatus,
   DiagnosisCode,
   Intervention,
   InterventionInput,
@@ -69,6 +70,14 @@ export const api = {
   toggleToothMark: (patientId: string, input: ToothMarkInput) => call<ToothMark[]>('toggleToothMark', patientId, input),
   eraseToothMarks: (patientId: string, chart: ToothMark['chart'], tooth: number, surface: ToothMark['surface']) =>
     call<ToothMark[]>('eraseToothMarks', patientId, chart, tooth, surface),
+  backupStatus: () => call<BackupStatus>('backupStatus'),
+  backupNow: () => call<BackupStatus>('backupNow'),
+  setSecondBackupFolder: (folder: string | null) => call<BackupStatus>('setSecondBackupFolder', folder),
+  deletePlainBackups: () => call<BackupStatus>('deletePlainBackups'),
+  restoreBackup: (path: string, secret: string) => call<AppState>('restoreBackup', path, secret),
+  chooseFolder: () => call<string | null>('chooseFolder'),
+  chooseBackupFile: () => call<string | null>('chooseBackupFile'),
+  openBackupFolder: () => call<null>('openBackupFolder'),
   addDemoPatients: () => call<number>('addDemoPatients'),
 };
 

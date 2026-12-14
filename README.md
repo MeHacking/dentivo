@@ -20,6 +20,9 @@ podaci su u fajlovima na računaru ordinacije, ne u pregledaču i ne na serveru.
 - **Zubni dijagram** Status i Sanacija: izabere se oznaka iz legende i klikne zub. Karijes (Kl, Ks) i plomba (P)
   idu na površinu zuba, ostale oznake (Kp, Kg, L, R, Fr, E) na ceo zub. Ništa se ne popunjava samo.
 
+- **Rezervne kopije**: same pri zatvaranju i jednom dnevno (ako je nešto menjano), u fascikli `backups` i na drugoj
+  lokaciji po izboru (drugi disk, USB). Vraćanje iz Podešavanja, a na novom računaru već sa prvog ekrana.
+
 Ništa se ne briše iz fajla: obrisan karton ili red dobija oznaku vremena brisanja (zbog istorije i kasnije
 sinhronizacije).
 

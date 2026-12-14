@@ -101,6 +101,31 @@ export interface ToothMarkInput {
   code: string;
 }
 
+export interface BackupInfo {
+  path: string;
+  name: string;
+  at: string;
+  size: number;
+  location: 'main' | 'second';
+  encrypted: boolean;
+  /** Users in the backup's keys (they enter with the passwords they had then). */
+  users: string[];
+}
+
+export interface BackupStatus {
+  folder: string;
+  secondFolder: string | null;
+  secondAvailable: boolean;
+  lastAt: string | null;
+  error: string | null;
+  secondError: string | null;
+  /** Changes since the last backup. */
+  unsaved: boolean;
+  /** Protection is on, but these older copies are not encrypted. */
+  plainWhileProtected: number;
+  backups: BackupInfo[];
+}
+
 /** Error the screens can show as is: message is in Serbian. */
 export interface ApiError {
   code: string;

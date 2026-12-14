@@ -554,6 +554,31 @@ input[type='checkbox'] {
   color: var(--ink);
 }
 
+.note--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.subsection {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.restore {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: #f7fbfa;
+}
+
+.restore input {
+  max-width: 420px;
+}
+
 .note--info {
   background: var(--accent-soft);
   color: var(--accent);

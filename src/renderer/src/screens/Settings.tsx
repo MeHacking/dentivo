@@ -3,6 +3,7 @@ import { KeyRound, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { AppState, ProtectionCodes, UserCode } from '../../../shared/types';
 import { api, errorText } from '../api';
 import { CodesSheet, ErrorNote, Field, UserNamesInput } from '../ui';
+import { Backups } from './Backups';
 
 type Props = { state: AppState; onState: (s: AppState) => void };
 
@@ -13,13 +14,13 @@ export function Settings({ state, onState }: Props) {
         <h1>Podešavanja</h1>
       </header>
       {state.protection ? <ProtectionOn state={state} onState={onState} /> : <ProtectionOff onState={onState} />}
+      <Backups protection={state.protection} onState={onState} />
       <div className="card">
         <h2 className="card__title">Podaci</h2>
         <p>
           Kartoni su u fascikli <span className="mono">{state.dataDir}</span>
           {state.protection ? ', šifrovani.' : ', bez šifrovanja.'}
         </p>
-        <p className="muted">Automatske rezervne kopije dolaze u jednom od sledećih koraka.</p>
         {state.dev ? <DemoData /> : null}
       </div>
     </section>

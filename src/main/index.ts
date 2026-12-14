@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { join } from 'node:path';
 import { callApi, createApi } from './api';
 import { Vault } from './vault';
@@ -51,7 +51,25 @@ app.on('second-instance', () => {
 
 void app.whenReady().then(() => {
   vault = new Vault({ dataDir, dev });
-  const api = createApi(vault);
+  const api = createApi(vault, {
+    chooseFolder: async () => {
+      const r = await dialog.showOpenDialog({ title: 'Druga lokacija za rezervne kopije', properties: ['openDirectory', 'createDirectory'] });
+      return r.canceled ? null : r.filePaths[0];
+    },
+    chooseBackupFile: async () => {
+      const r = await dialog.showOpenDialog({
+        title: 'Rezervna kopija',
+        properties: ['openFile'],
+        filters: [{ name: 'Rezervna kopija dentivo', extensions: ['db'] }],
+      });
+      return r.canceled ? null : r.filePaths[0];
+    },
+    openFolder: async (path) => {
+      await shell.openPath(path);
+    },
+  });
+  // Once a day while the app runs (if something changed); also on closing, see below.
+  setInterval(() => vault.autoBackup(), 30 * 60 * 1000);
   ipcMain.handle('dentivo', (event, method: string, args: unknown[]) => {
     if (event.senderFrame?.parent !== null) return { ok: false, error: { code: 'unknown', message: 'Nepoznat poziv.' } };
     return callApi(api, method, args);
@@ -60,6 +78,6 @@ void app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  vault?.close();
+  vault?.shutdown();
   app.quit();
 });

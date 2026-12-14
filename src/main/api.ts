@@ -7,7 +7,14 @@ import { AppError } from './errors';
 import type { Vault } from './vault';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export function createApi(vault: Vault) {
+/** Things only Electron can do (folder and file pickers); tests pass nothing. */
+export interface Desktop {
+  chooseFolder?: () => Promise<string | null>;
+  chooseBackupFile?: () => Promise<string | null>;
+  openFolder?: (path: string) => Promise<void>;
+}
+
+export function createApi(vault: Vault, desktop: Desktop = {}) {
   const api = {
     state: () => vault.state(),
     setupWithoutProtection: () => (vault.setupWithoutProtection(), vault.state()),
@@ -42,6 +49,18 @@ export function createApi(vault: Vault) {
     eraseToothMarks: (patientId: string, chart: any, tooth: any, surface: any) =>
       vault.repo.eraseToothMarks(patientId, chart, tooth, surface ?? null),
 
+    backupStatus: () => vault.backupStatus(),
+    backupNow: () => vault.backupNow(),
+    setSecondBackupFolder: (folder: string | null) => vault.setSecondBackupFolder(folder),
+    deletePlainBackups: () => vault.deletePlainBackups(),
+    restoreBackup: (path: string, secret: string) => vault.restoreBackup(path, secret),
+    chooseFolder: () => desktop.chooseFolder?.() ?? null,
+    chooseBackupFile: () => desktop.chooseBackupFile?.() ?? null,
+    openBackupFolder: () => {
+      const status = vault.backupStatus();
+      return desktop.openFolder?.(status.folder) ?? null;
+    },
+
     addDemoPatients: () => {
       if (!vault.state().dev) throw new AppError('dev-only', 'Samo u razvoju.');
       return addDemoPatients(vault.repo);
@@ -53,13 +72,13 @@ export function createApi(vault: Vault) {
 export type DentivoApi = ReturnType<typeof createApi>;
 export type MethodName = keyof DentivoApi;
 
-export function callApi(api: DentivoApi, method: string, args: unknown[]): ApiResult<unknown> {
+export async function callApi(api: DentivoApi, method: string, args: unknown[]): Promise<ApiResult<unknown>> {
   if (!Object.hasOwn(api, method) || !Array.isArray(args)) {
     return { ok: false, error: { code: 'unknown', message: 'Nepoznat poziv.' } };
   }
   try {
     const fn = api[method as MethodName] as (...a: unknown[]) => unknown;
-    return { ok: true, value: fn(...args) ?? null };
+    return { ok: true, value: (await fn(...args)) ?? null };
   } catch (err) {
     if (err instanceof AppError) return { ok: false, error: { code: err.code, message: err.message } };
     console.error(err);

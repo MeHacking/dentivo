@@ -2,7 +2,7 @@
 
 Dnevnik za ljude i Claude sesije. Ažurirati na kraju svakog većeg koraka.
 
-Poslednje ažuriranje: 14.12.2026 (zubni dijagram; pre toga kostur: zaštita i korisnici, lista pacijenata, karton,
+Poslednje ažuriranje: 14.12.2026 (rezervne kopije; pre toga zubni dijagram; pre toga kostur: zaštita i korisnici, lista pacijenata, karton,
 intervencije). Repo: github.com/MeHacking/dentivo (javan, `main`).
 
 ## Odluke vlasnika (14.12.2026)
@@ -21,7 +21,7 @@ intervencije). Repo: github.com/MeHacking/dentivo (javan, `main`).
 
 1. ~~Kostur~~ (14.12.2026): zaštita i korisnici, lista pacijenata, karton, intervencije.
 2. ~~Zubni dijagram~~ (14.12.2026, vidi „Zubni dijagram“).
-3. Rezervne kopije: automatske (pri zatvaranju i dnevno), druga lokacija, vraćanje.
+3. ~~Rezervne kopije~~ (14.12.2026, vidi „Rezervne kopije“).
 4. Dnevnik izmena (ko, kada, šta) i štampa kartona u PDF.
 5. Instalacija za Windows (`npm run dist`, electron-builder NSIS); nije probana.
 6. Kasnije: cenovnik, zakazivanje, sinhronizacija.
@@ -55,6 +55,29 @@ intervencije). Repo: github.com/MeHacking/dentivo (javan, `main`).
 - `repo.ts`: `toggleToothMark`, `eraseToothMarks` (meko brisanje); brisanje kartona briše i oznake.
 - Provereno: Vitest 23 (+6 za dijagram); u aplikaciji upis na površine i cele zube u oba dijagrama, poruka kad
   nema izabrane oznake i kad se P klikne na broj, gumica, oznake ostaju posle ponovnog pokretanja.
+
+## Rezervne kopije (14.12.2026)
+
+- Kopija je par fajlova `dentivo-GGGG-MM-DD_HH-MM-SS.db` + `.keys.json` (`src/main/backup.ts`): posle
+  `wal_checkpoint(TRUNCATE)` kopira se sam fajl baze (šifrovana ostaje šifrovana istim ključem), kopija se prebaci u
+  `journal_mode = DELETE` (jedan fajl, bez -wal/-shm) i proveri (`quick_check`); neispravna se briše.
+- **Kada**: pri zatvaranju aplikacije i pri odjavi, i jednom dnevno dok radi (provera na 30 min), samo ako je nešto
+  menjano (`total_changes()`; ako je fajl baze menjan posle poslednje kopije, npr. pad aplikacije, sledeća kopija se
+  ne preskače). Ručno: „Napravi kopiju sada“.
+- **Gde**: `<podaci>/backups` i, ako je podešena, **druga lokacija** (drugi disk ili USB; mora biti van fascikle sa
+  podacima). Nedostupna druga lokacija ne zaustavlja kopiju, samo se javi u Podešavanjima. `settings.json` čuva
+  drugu lokaciju i vreme poslednje kopije.
+- **Čuva se** (`backupsToKeep`): poslednjih 10, najnovija po danu za 30 dana i po mesecu za 12 meseci, u svakoj lokaciji.
+- **Vraćanje**: iz liste u Podešavanjima, „Vrati iz fajla…“, ili na prvom pokretanju („Novi računar? Vratite podatke
+  iz rezervne kopije“). Pre vraćanja se sadašnji podaci sačuvaju kao nova kopija (vraćanje se može poništiti). Isti
+  ključ kao sada: ostaju današnji korisnici i lozinke i korisnik ostaje prijavljen; šifrovana kopija sa drugim ključem
+  (novi računar ili zaštita od tada isključivana) traži lozinku korisnika iz te kopije ili ključ za oporavak, i
+  posle toga važe korisnici iz kopije. Na ekranu za prijavu vraćanje nije dozvoljeno.
+- Posle uključivanja zaštite stare kopije su nešifrovane: Podešavanja to kažu i nude „Obriši nešifrovane kopije“.
+- Provereno: Vitest 34 (+11); kvarenjem koda 5 izmena (kopija ostaje u WAL-u, bez kopije pre vraćanja, manje dana,
+  vraćanje na ekranu za prijavu, bez provere istim ključem), svih 5 obaraju testove. U aplikaciji: kopija na oba
+  mesta, vraćanje iz Podešavanja (13 → 12 pacijenata, nova kopija pre vraćanja), kopija pri zatvaranju prozora,
+  prvi ekran sa vezom za vraćanje. Prozori za izbor fascikle i fajla (Windows) nisu kliknuti kroz probu.
 
 ## Provereno (14.12.2026)
 

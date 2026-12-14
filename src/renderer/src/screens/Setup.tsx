@@ -3,10 +3,12 @@ import { LockKeyhole, LockKeyholeOpen } from 'lucide-react';
 import type { AppState, ProtectionCodes } from '../../../shared/types';
 import { api, errorText } from '../api';
 import { CodesSheet, ErrorNote, UserNamesInput } from '../ui';
+import { RestorePanel } from './Backups';
 
 /** First start: protection or not; with protection, how many users and their codes. */
 export function Setup(props: { onDone: (state: AppState) => void }) {
-  const [step, setStep] = useState<'choose' | 'users' | 'codes'>('choose');
+  const [step, setStep] = useState<'choose' | 'users' | 'codes' | 'restore'>('choose');
+  const [restorePath, setRestorePath] = useState<string | null>(null);
   const [names, setNames] = useState<string[]>(['']);
   const [codes, setCodes] = useState<ProtectionCodes | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +65,30 @@ export function Setup(props: { onDone: (state: AppState) => void }) {
                 </span>
               </button>
             </div>
+            <p className="muted">
+              Novi računar?{' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() =>
+                  void api.chooseBackupFile().then((path) => {
+                    if (path) {
+                      setRestorePath(path);
+                      setStep('restore');
+                    }
+                  })
+                }
+              >
+                Vratite podatke iz rezervne kopije
+              </button>
+              .
+            </p>
+          </>
+        ) : null}
+        {step === 'restore' && restorePath ? (
+          <>
+            <h1>Rezervna kopija</h1>
+            <RestorePanel path={restorePath} firstStart onDone={props.onDone} onCancel={() => setStep('choose')} />
           </>
         ) : null}
         {step === 'users' ? (
