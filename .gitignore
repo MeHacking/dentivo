@@ -1,0 +1,9 @@
+node_modules/
+out/
+dist/
+*.log
+# Data never goes into the repo (databases, keys, backups)
+*.db
+*.db-*
+keys*.json
+backups/
